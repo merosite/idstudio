@@ -1125,7 +1125,7 @@ function miniDraw(c,r){const m=window._MC;if(!m||!m.offsetParent)return;const x=
    ---------------------------------------------------------------------
    ▶ Yaha aafno Google CLIENT_ID rakhnus (Google Cloud Console → OAuth Web client)
    ===================================================================== */
-const CLIENT_ID=window.GD_CLIENT_ID||'404233435483-3u4dfl6vbfls2k0uhc15bjdgk09cuvl4.apps.googleusercontent.com';
+const CLIENT_ID=window.GD_CLIENT_ID||'YOUR_CLIENT_ID.apps.googleusercontent.com';
 const SCOPE='openid email profile https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly';
 const DEFAULT_PHOTO_FOLDER='1mtC_O31GsakSlA7tWAbt9EDPR4s20uY7';   // photo bhayeko Drive folder
 const APP_FOLDER='ID Card Studio',MAIN='idcs_project.json',KEEP=7,MAXPX=1280;
@@ -1258,7 +1258,7 @@ async function loadPhotos(manual){
     const fs=out.filter(Boolean);
     if(fs.length){ingest(fs,meta.name||'Google Drive');if(fail)setTimeout(()=>say(`${fs.length} फोटो लोड भयो · ${fail} असफल (फेरि प्रयास गर्नुहोस्)`),3300)}
     else say('फोटो लोड भएन · No photo loaded')}
-  catch(e){console.error('photos',e);perr=why(e);say('फोटो लोड असफल · Photo load failed')}
+  catch(e){console.error('photos',e);perr=why(e)+'  ['+((e&&e.message)||e)+']';say('फोटो लोड असफल · '+perr.slice(0,110));if(!open)openSheet()}
   finally{loading=false;prog='';refresh()}}
 
 /* ---------- local file backup ---------- */
