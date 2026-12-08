@@ -1296,6 +1296,11 @@ async function listPhotos(fid,i,depth=0,seen=new Set(),onN){const H=rkh([[fid,cf
   if(depth<3){const ds=dirs.filter(d=>!seen.has(d.id));ds.forEach(d=>seen.add(d.id));
     const subs=await Promise.all(ds.map(d=>listPhotos(d.id,i,depth+1,seen,null).catch(e=>{console.warn('subfolder',d.name,e);return[]})));subs.forEach(a=>{all=all.concat(a)})}
   return all}
+/* ---- mobile: screen on rakhne + background/offline ma ruknu, aaye pachhi farkera chalne ---- */
+let _wl=null;
+async function wl(on){try{if(on){if(!_wl&&navigator.wakeLock&&!document.hidden){_wl=await navigator.wakeLock.request('screen');_wl.addEventListener('release',()=>{_wl=null})}}else if(_wl){await _wl.release();_wl=null}}catch(e){_wl=null}}
+document.addEventListener('visibilitychange',()=>{if(loading&&!document.hidden)wl(true)});
+const waitReady=async()=>{while(document.hidden||navigator.onLine===false)await new Promise(r=>setTimeout(r,600))};
 /* ---- clear loading status (header chip + top bar) ---- */
 function pset(msg,p,cls){clearTimeout(ptimer);pmsg=msg;pct=p;pcls=cls||'';paint()}
 function pend(msg,cls,ms){pset(msg,100,cls);ptimer=setTimeout(()=>{pmsg='';paint()},ms||4000)}
@@ -1311,7 +1316,7 @@ async function loadPhotos(manual){
   if(loading)return;if(!user){if(manual)say('पहिले Google मा लगइन गर्नुहोस् · Sign in first');return}
   const fid=parseFolder(cfg.folder);if(!fid){say('Folder link मिलेन · Invalid folder link');return}
   if(jget('gd_ro',true)===false){perr=why({status:403,reason:'insufficientPermissions'});refresh();return say('Drive फोटो अनुमति छैन · Photo permission missing')}
-  perr='';loading=true;useThumb=true;thFail=0;const t0=Date.now();prog='फोटो सूची… · listing…';pset('📂 Drive फोल्डर खोल्दै…',2);refresh();
+  perr='';loading=true;wl(true);useThumb=true;thFail=0;const t0=Date.now();prog='फोटो सूची… · listing…';pset('📂 Drive फोल्डर खोल्दै…',2);refresh();
   try{initGoogle();await getToken(manual);pset('📂 फोटो सूची बनाउँदै…',5);
     const [meta,list]=await Promise.all([gapi(`${DR}/${fid}?fields=name&supportsAllDrives=true`,{i:manual,headers:rkh([[fid,cfg.rk]])}).then(r=>r.json()).catch(()=>({})),
       listPhotos(fid,manual,0,new Set(),n=>pset(`📂 सूची · ${n} फोटो भेटिए`,6))]);
@@ -1323,7 +1328,10 @@ async function loadPhotos(manual){
     list.forEach((f,n)=>{const b=hit.get(keyOf(f));if(b){out[n]=new File([b],f.name,{type:b.type||'image/jpeg'});cached++;done++}else todo.push(n)});
     const tick=()=>{const el=(Date.now()-t0)/1000,rate=fresh/Math.max(el,.1),left=todo.length-fresh-fail,eta=rate>0&&left>0?Math.ceil(left/rate):0,p=Math.min(98,Math.round(10+88*done/total));
       prog=`फोटो लोड · Loading ${done}/${total}`;pset(`⬇ फोटो ${done}/${total} · ${p}%${cached?' · cache '+cached:''}${eta?' · ~'+eta+'s बाँकी':''}`,p)};
-    const proc=async n=>{const f=list[n];try{const b=await fetchPhoto(f,fid);out[n]=new File([b],f.name,{type:b.type||'image/jpeg'});idb('readwrite',s=>s.put(b,keyOf(f))).catch(()=>{});fresh++}catch(e){fail++;if(!perr)perr=why(e)}done++;tick()};
+    const proc=async n=>{const f=list[n];
+      for(let a=0;a<4;a++){try{await waitReady();const b=await fetchPhoto(f,fid);out[n]=new File([b],f.name,{type:b.type||'image/jpeg'});idb('readwrite',s=>s.put(b,keyOf(f))).catch(()=>{});fresh++;break}
+        catch(e){if(e&&(e.message==='auth-needed'||e.status===403||e.status===404)||a===3){fail++;if(!perr)perr=why(e);break}await new Promise(r=>setTimeout(r,700*(a+1)))}}
+      done++;tick()};
     tick();
     if(todo.length){await proc(todo[0]);let ix=1;const worker=async()=>{while(ix<todo.length)await proc(todo[ix++])};await Promise.all(Array.from({length:Math.min(10,Math.max(1,todo.length-1))},worker))}
     const fs=out.filter(Boolean);
@@ -1332,7 +1340,7 @@ async function loadPhotos(manual){
       if(fail)setTimeout(()=>say(`${fs.length} फोटो लोड भयो · ${fail} असफल (फेरि प्रयास गर्नुहोस्)`),3300)}
     else{say('फोटो लोड भएन · No photo loaded');pend('⚠ फोटो लोड भएन · ट्याप गर्नुहोस्','err',12000)}}
   catch(e){console.error('photos',e);perr=why(e)+'  ['+((e&&e.message)||e)+']';say('फोटो लोड असफल · '+perr.slice(0,110));pend('⚠ फोटो लोड असफल · ट्याप गर्नुहोस्','err',20000);if(!open)openSheet()}
-  finally{loading=false;prog='';refresh()}}
+  finally{loading=false;wl(false);prog='';refresh()}}
 
 /* ---------- local file backup ---------- */
 function dlBackup(){const b=new Blob([ser(snap())],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ID_Card_Studio_backup_'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},600);say('✓ ब्याकअप फाइल डाउनलोड भयो · Downloaded')}
