@@ -1269,7 +1269,8 @@ function render(){const m=g('#gdm .gdbox');if(!m)return;const ts=jget('gd_last',
   ${user&&!live?`<div class="gdw"><span>Drive सिंक रोकिएको छ · Sync paused</span><button class="pri" data-a="reconnect">पुनः जोड्नुहोस् · Reconnect</button></div>`:''}
   <div class="gdsec"><h4>Google Drive</h4>
    ${user?`<button class="gdli gddn" data-a="logout"><span>लगआउट · Sign out</span></button>`:`<button class="gdli pri" data-a="login"><span>Google बाट लगइन · Sign in with Google</span><small>ब्याकअप + फोटो · Backup + photos</small></button>`}
-   ${nc?`<div class="gdf"><label>Client ID <small>(वा फाइलको CLIENT_ID मा राख्नुहोस् · or set in file)</small></label><div class="gdr"><input type="text" id="gdcid" placeholder="404233435483-3u4dfl6vbfls2k0uhc15bjdgk09cuvl4.apps.googleusercontent.com" value="${esc(cfg.cid)}"><button data-a="savecid">Save</button></div></div>`:''}
+   ${nc?`<div class="gdf"><label>Client ID <small>(वा फाइलको CLIENT_ID मा राख्नुहोस् · or set in file)</small></label><div class="gdr"><input type="text" id="404233435483-3u4dfl6vbfls2k0uhc15bjdgk09cuvl4.apps.googleusercontent.com
+" placeholder="xxxx.apps.googleusercontent.com" value="${esc(cfg.cid)}"><button data-a="savecid">Save</button></div></div>`:''}
   </div>
   <div class="gdsec"><h4>डाटा · Data</h4>
    ${user?`<button class="gdli" data-a="backup"><span>अहिले ब्याकअप · Backup now</span></button><button class="gdli" data-a="restore"><span>क्लाउडबाट पुनःप्राप्त · Restore from cloud</span></button>
