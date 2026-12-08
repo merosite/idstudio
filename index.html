@@ -1,5 +1,13 @@
 <!DOCTYPE html>
-<html lang="ne"><head><meta charset="utf-8">
+<html lang="ne"><head>
+<script id="gdconfig">
+/* ===================================================================
+   vvv  YAHA APNO GOOGLE CLIENT ID RAKHNUS (quotes bhitra)  vvv
+   =================================================================== */
+window.GD_CLIENT_ID='YOUR_CLIENT_ID.apps.googleusercontent.com';
+/* ^^^  Example: '1234567890-abcdef.apps.googleusercontent.com'  ^^^ */
+</script>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1a3d">
 <title>ID Card Studio</title>
@@ -1117,7 +1125,7 @@ function miniDraw(c,r){const m=window._MC;if(!m||!m.offsetParent)return;const x=
    ---------------------------------------------------------------------
    ▶ Yaha aafno Google CLIENT_ID rakhnus (Google Cloud Console → OAuth Web client)
    ===================================================================== */
-const CLIENT_ID='404233435483-3u4dfl6vbfls2k0uhc15bjdgk09cuvl4.apps.googleusercontent.com';
+const CLIENT_ID=window.GD_CLIENT_ID||'404233435483-3u4dfl6vbfls2k0uhc15bjdgk09cuvl4.apps.googleusercontent.com';
 const SCOPE='openid email profile https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly';
 const DEFAULT_PHOTO_FOLDER='1mtC_O31GsakSlA7tWAbt9EDPR4s20uY7';   // photo bhayeko Drive folder
 const APP_FOLDER='ID Card Studio',MAIN='idcs_project.json',KEEP=7,MAXPX=1280;
@@ -1131,11 +1139,11 @@ const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.ge
 const rep=(k,v)=>k==='cp'&&typeof v==='string'&&v.startsWith('data:')?undefined:v;   // cropped-photo dataURL backup ma haldaina (photo bata feri banchha)
 const ser=d=>JSON.stringify(d,rep);
 
-let cfg=Object.assign({auto:true,photoAuto:true,folder:DEFAULT_PHOTO_FOLDER,cid:'',snapDay:''},jget('gd_cfg',{}));
+let cfg=Object.assign({auto:true,photoAuto:true,folder:DEFAULT_PHOTO_FOLDER,rk:'',cid:'',snapDay:''},jget('gd_cfg',{}));
 const saveCfg=()=>jset('gd_cfg',cfg);
 const cid=()=>CLIENT_ID.startsWith('YOUR_')?(cfg.cid||''):CLIENT_ID;
 let user=jget('gd_user',null),token=null,exp=0,tc=null,needAuth=false,dirty=false,busy=false,ready=false,loading=false,
-    timer=null,st=null,lastSig='',prog='',snaps=null,open=false;
+    timer=null,st=null,lastSig='',prog='',perr='',snaps=null,open=false;
 (()=>{const t=jget('gd_tok',null);if(t&&user&&t.u===user.email&&Date.now()<t.e-60000){token=t.t;exp=t.e}else try{localStorage.removeItem('gd_tok')}catch(e){}})();
 const tokenOk=()=>!!token&&Date.now()<exp-60000;
 
@@ -1151,11 +1159,20 @@ function initGoogle(){if(tc||!window.google||!google.accounts||!cid())return;tc=
 function getToken(i){return new Promise((res,rej)=>{if(tokenOk())return res(token);
   if(!i){needAuth=true;ui();return rej(new Error('auth-needed'))}
   initGoogle();if(!tc)return rej(new Error('no-client'));
-  tc.callback=r=>{if(r.error)return rej(new Error(r.error));token=r.access_token;exp=Date.now()+r.expires_in*1000;needAuth=false;jset('gd_tok',{t:token,e:exp,u:user&&user.email});ui();res(token)};
+  tc.callback=r=>{if(r.error)return rej(new Error(r.error));token=r.access_token;exp=Date.now()+r.expires_in*1000;needAuth=false;try{jset('gd_ro',google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.readonly'))}catch(x){}jset('gd_tok',{t:token,e:exp,u:user&&user.email});ui();res(token)};
   tc.error_callback=e=>rej(new Error((e&&e.type)||'popup'));
   tc.requestAccessToken({prompt:'',login_hint:user&&user.email})})}
 async function gapi(url,o={}){const t=await getToken(o.i);const h=Object.assign({Authorization:'Bearer '+t},o.headers||{});const f=Object.assign({},o,{headers:h});delete f.i;
-  const r=await fetch(url,f);if(r.status===401){token=null;exp=0;needAuth=true;ui()}if(!r.ok)throw new Error(r.status);return r}
+  const r=await fetch(url,f);if(r.status===401){token=null;exp=0;needAuth=true;ui()}if(!r.ok){let rs='',m='';try{const j=await r.json();rs=(j.error.errors&&j.error.errors[0]&&j.error.errors[0].reason)||j.error.status||'';m=j.error.message||''}catch(x){}const e=new Error(r.status+(rs?' '+rs:''));e.status=r.status;e.reason=rs;e.detail=m;throw e}return r}
+const why=e=>{const s=e&&e.status,r=(e&&e.reason)||'',d=(e&&e.detail)||'';
+  if(e&&e.message==='auth-needed')return 'Google सँग फेरि जोड्नुहोस् (Reconnect) · Reconnect Google first';
+  if(r==='accessNotConfigured'||/has not been used|is disabled/i.test(d))return 'Google Cloud Console मा "Google Drive API" Enable गर्नुहोस् · Enable the Google Drive API in your Cloud project';
+  if(r==='insufficientPermissions'||(s===403&&/scope/i.test(d)))return 'Drive फोटो पढ्ने अनुमति छैन। लगआउट गरी फेरि लगइन गर्दा Drive को सबै checkbox टिक गर्नुहोस् · Drive read permission missing: sign out, sign in again and tick every Drive box';
+  if(s===404)return 'यो Google खाताले फोल्डर देख्दैन। लिंक यही खाताबाट browser मा खोल्नुहोस् (वा owner सँग यो email मा share गर्न भन्नुहोस्) · Folder not visible to this account';
+  if(s===403)return 'पहुँच अस्वीकृत · Access denied (403 '+r+') '+d.slice(0,120);
+  if(s===401)return 'लगइन सकियो, Reconnect गर्नुहोस् · Session expired';
+  return (e&&e.message||'error')+(d?' '+d.slice(0,120):'')};
+const rkh=a=>{const l=a.filter(x=>x&&x[1]).map(x=>x[0]+'/'+x[1]);return l.length?{'X-Goog-Drive-Resource-Keys':l.join(',')}:{}};
 
 /* ---------- Drive helpers ---------- */
 const DR='https://www.googleapis.com/drive/v3/files',qs=encodeURIComponent;
@@ -1209,34 +1226,39 @@ function logout(){if(user&&dirty&&!confirm('ब्याकअप नभएक�
   token=null;exp=0;user=null;needAuth=false;dirty=false;snaps=null;['gd_user','gd_tok'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});refresh()}
 
 /* ---------- photos from Google Drive folder ---------- */
+const parseRK=s=>{const m=String(s||'').match(/[?&]resourcekey=([\w-]+)/);return m?m[1]:''};
 const parseFolder=s=>{s=String(s||'').trim();const m=s.match(/folders\/([\w-]{10,})/)||s.match(/[?&]id=([\w-]{10,})/);if(m)return m[1];return/^[\w-]{10,}$/.test(s)?s:''};
 const idb=(m,f)=>new Promise((ok,no)=>{try{const q=indexedDB.open('idcs_gdphotos',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onerror=()=>no(q.error);
   q.onsuccess=()=>{const db=q.result;try{const t=db.transaction('p',m),r=f(t.objectStore('p'));t.oncomplete=()=>{db.close();ok(r&&r.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}}catch(e){db.close();no(e)}}}catch(e){no(e)}});
 async function shrink(b){try{const bm=await createImageBitmap(b),z=Math.min(1,MAXPX/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(bm.width*z));c.height=Math.max(1,Math.round(bm.height*z));
   c.getContext('2d').drawImage(bm,0,0,c.width,c.height);if(bm.close)bm.close();return await new Promise(r=>c.toBlob(x=>r(x||b),'image/jpeg',.88))}catch(e){return b}}
-async function listPhotos(fid,i){let tok='',all=[];do{const q=`'${fid}' in parents and trashed=false and mimeType contains 'image/'`;
-  const r=await gapi(`${DR}?q=${qs(q)}&orderBy=name&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=nextPageToken,files(id,name,modifiedTime)${tok?'&pageToken='+tok:''}`,{i});
-  const j=await r.json();all=all.concat(j.files||[]);tok=j.nextPageToken||''}while(tok);return all}
+async function listPhotos(fid,i,depth=0,seen=new Set()){const H=rkh([[fid,cfg.rk]]);let tok='',all=[],dirs=[];
+  do{const q=`'${fid}' in parents and trashed=false and (mimeType contains 'image/' or mimeType='application/vnd.google-apps.folder')`;
+    const r=await gapi(`${DR}?q=${qs(q)}&orderBy=name&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=nextPageToken,files(id,name,mimeType,modifiedTime,resourceKey)${tok?'&pageToken='+tok:''}`,{i,headers:H});
+    const j=await r.json();for(const f of j.files||[])(f.mimeType==='application/vnd.google-apps.folder'?dirs:all).push(f);tok=j.nextPageToken||''}while(tok);
+  if(depth<3)for(const d of dirs){if(seen.has(d.id))continue;seen.add(d.id);prog='सब-फोल्डर खोज्दै… · '+d.name;ui();try{all=all.concat(await listPhotos(d.id,i,depth+1,seen))}catch(e){console.warn('subfolder',d.name,e)}}
+  return all}
 async function loadPhotos(manual){
   if(loading)return;if(!user){if(manual)say('पहिले Google मा लगइन गर्नुहोस् · Sign in first');return}
   const fid=parseFolder(cfg.folder);if(!fid){say('Folder link मिलेन · Invalid folder link');return}
-  loading=true;prog='फोटो सूची… · listing…';refresh();
+  if(jget('gd_ro',true)===false){perr=why({status:403,reason:'insufficientPermissions'});refresh();return say('Drive फोटो अनुमति छैन · Photo permission missing')}
+  perr='';loading=true;prog='फोटो सूची… · listing…';refresh();
   try{initGoogle();
-    const meta=await(await gapi(`${DR}/${fid}?fields=name&supportsAllDrives=true`,{i:manual})).json();
+    const meta=await(await gapi(`${DR}/${fid}?fields=name&supportsAllDrives=true`,{i:manual,headers:rkh([[fid,cfg.rk]])})).json().catch(()=>({}));
     const list=await listPhotos(fid,manual);
-    if(!list.length){say('फोल्डरमा फोटो भेटिएन · No photos in that folder');return}
+    if(!list.length){perr='फोल्डर खुल्यो तर सिधै भित्र फोटो भेटिएन। फोटो sub-folder मा भए त्यही sub-folder को link राख्नुहोस् · Folder opened but no image files directly inside (use the sub-folder link if photos are inside one)';say('फोटो भेटिएन · No photos found');return}
     const keys=new Set(await idb('readonly',s=>s.getAllKeys()).catch(()=>[]));
     const out=new Array(list.length);let ix=0,done=0,fail=0,cached=0;
     const worker=async()=>{while(ix<list.length){const n=ix++,f=list[n],k=f.id+'|'+f.modifiedTime;
       try{let b=keys.has(k)?await idb('readonly',s=>s.get(k)).catch(()=>null):null;
-        if(b)cached++;else{const r=await gapi(`${DR}/${f.id}?alt=media&supportsAllDrives=true`,{i:false});b=await shrink(await r.blob());idb('readwrite',s=>s.put(b,k)).catch(()=>{})}
-        out[n]=new File([b],f.name,{type:'image/jpeg'})}catch(e){fail++}
+        if(b)cached++;else{const r=await gapi(`${DR}/${f.id}?alt=media&supportsAllDrives=true`,{i:false,headers:rkh([[fid,cfg.rk],[f.id,f.resourceKey]])});b=await shrink(await r.blob());idb('readwrite',s=>s.put(b,k)).catch(()=>{})}
+        out[n]=new File([b],f.name,{type:'image/jpeg'})}catch(e){fail++;if(!perr)perr=why(e)}
       done++;if(done%4===0||done===list.length){prog=`फोटो लोड · Loading ${done}/${list.length}`;ui()}}};
     await Promise.all(Array.from({length:5},worker));
     const fs=out.filter(Boolean);
     if(fs.length){ingest(fs,meta.name||'Google Drive');if(fail)setTimeout(()=>say(`${fs.length} फोटो लोड भयो · ${fail} असफल (फेरि प्रयास गर्नुहोस्)`),3300)}
     else say('फोटो लोड भएन · No photo loaded')}
-  catch(e){console.error('photos',e);say('फोटो लोड असफल · Photo load failed ('+(e&&e.message||e)+')')}
+  catch(e){console.error('photos',e);perr=why(e);say('फोटो लोड असफल · Photo load failed')}
   finally{loading=false;prog='';refresh()}}
 
 /* ---------- local file backup ---------- */
@@ -1269,7 +1291,7 @@ function render(){const m=g('#gdm .gdbox');if(!m)return;const ts=jget('gd_last',
   ${user&&!live?`<div class="gdw"><span>Drive सिंक रोकिएको छ · Sync paused</span><button class="pri" data-a="reconnect">पुनः जोड्नुहोस् · Reconnect</button></div>`:''}
   <div class="gdsec"><h4>Google Drive</h4>
    ${user?`<button class="gdli gddn" data-a="logout"><span>लगआउट · Sign out</span></button>`:`<button class="gdli pri" data-a="login"><span>Google बाट लगइन · Sign in with Google</span><small>ब्याकअप + फोटो · Backup + photos</small></button>`}
-   ${nc?`<div class="gdf"><label>Client ID <small>(वा फाइलको CLIENT_ID मा राख्नुहोस् · or set in file)</small></label><div class="gdr"><input type="text" id="cid" placeholder="xxxx.apps.googleusercontent.com" value="${esc(cfg.cid)}"><button data-a="savecid">Save</button></div></div>`:''}
+   ${nc?`<div class="gdf"><label>Client ID <small>(वा फाइलको CLIENT_ID मा राख्नुहोस् · or set in file)</small></label><div class="gdr"><input type="text" id="gdcid" placeholder="xxxx.apps.googleusercontent.com" value="${esc(cfg.cid)}"><button data-a="savecid">Save</button></div></div>`:''}
   </div>
   <div class="gdsec"><h4>डाटा · Data</h4>
    ${user?`<button class="gdli" data-a="backup"><span>अहिले ब्याकअप · Backup now</span></button><button class="gdli" data-a="restore"><span>क्लाउडबाट पुनःप्राप्त · Restore from cloud</span></button>
@@ -1279,6 +1301,7 @@ function render(){const m=g('#gdm .gdbox');if(!m)return;const ts=jget('gd_last',
   </div>
   <div class="gdsec"><h4>फोटो फोल्डर · Photo folder (Drive)</h4>
    <div class="gdf"><div class="gdr"><input type="text" id="gdfold" placeholder="Drive folder link / ID" value="${esc(cfg.folder)}"><button data-a="savefold">Save</button></div></div>
+   ${perr?`<div class="gdw" style="flex-direction:column;align-items:flex-start"><b>फोटो समस्या · Problem</b><span>${esc(perr)}</span></div>`:''}
    <button class="gdli" data-a="photos" ${user?'':'disabled'}><span>Drive बाट फोटो लोड · Load photos from Drive<small id="gdprog">${esc(prog)}</small></span></button>
    <label class="gdli gdt"><span>लगइन पछि फोटो आफैं लोड · Auto-load photos<small>पहिलो पटक मात्र ढिलो · पछि cache बाट छिटो</small></span><input type="checkbox" data-a="photoauto" ${cfg.photoAuto?'checked':''}></label>
   </div>
@@ -1298,7 +1321,7 @@ g('#gdm').addEventListener('click',async e=>{if(e.target.id==='gdm')return close
   else if(a==='dl')dlBackup();
   else if(a==='pick')pickBackup();
   else if(a==='savecid'){cfg.cid=(g('#gdcid').value||'').trim();saveCfg();tc=null;say('✓ Client ID सेभ भयो · Saved')}
-  else if(a==='savefold'){const f=parseFolder(g('#gdfold').value);if(!f)return say('Folder link मिलेन · Invalid link');cfg.folder=f;saveCfg();g('#gdfold').value=f;say('✓ फोल्डर सेभ भयो · Folder saved');if(user)jset('gd_u',Date.now()),dirty=true,cfg.auto&&backup(true)}
+  else if(a==='savefold'){const f=parseFolder(g('#gdfold').value);if(!f)return say('Folder link मिलेन · Invalid link');cfg.rk=parseRK(g('#gdfold').value);cfg.folder=f;saveCfg();g('#gdfold').value=f;say('✓ फोल्डर सेभ भयो · Folder saved');if(user)jset('gd_u',Date.now()),dirty=true,cfg.auto&&backup(true)}
   else if(a==='photos')loadPhotos(true);
   else if(a==='snap'){if(confirm('यो मितिको ब्याकअप ल्याउने? हालको डाटा बदलिन्छ। · Restore this backup?')){const ok=await restore(true,b.dataset.id);if(ok){jset('gd_u',Date.now());dirty=true;if(cfg.auto)backup(true)}}}});
 g('#gdm').addEventListener('change',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==='auto'){cfg.auto=e.target.checked;saveCfg();if(cfg.auto&&dirty&&user)backup(true)}else if(a==='photoauto'){cfg.photoAuto=e.target.checked;saveCfg()}});
